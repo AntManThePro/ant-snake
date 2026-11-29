@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/jpeg" href="assets/ant-icon.jpg" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=2" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png?v=2" />
+    <link rel="icon" type="image/png" sizes="512x512" href="favicon-512.png?v=2" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" />
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#2a1e5c" />
+    <title>Ant Snake</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --yellow: #FFDD46;
+        --ink: #000;
+        --sky: #53B5F9;
+        --lime: #75F94C;
+        --red: #E93323;
+        --gold: #FFC400;
+        --field-a: #2a1e5c;
+        --field-b: #17203f;
+        --panel: #1d1440;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Space Grotesk", system-ui, sans-serif;
+        font-weight: 700;
+        color: #fff;
+        background:
+          radial-gradient(circle at 12% 18%, rgba(255,255,255,.14) 0 3px, transparent 4px),
+          radial-gradient(circle at 84% 9%, rgba(255,255,255,.10) 0 2px, transparent 3px),
+          radial-gradient(circle at 92% 62%, rgba(255,255,255,.12) 0 3px, transparent 4px),
+          radial-gradient(circle at 6% 78%, rgba(255,255,255,.10) 0 2px, transparent 3px),
+          linear-gradient(180deg, var(--field-a), var(--field-b));
+        min-height: 100vh;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 14px 14px 26px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+
+      /* ---------- Header ---------- */
+      .topbar {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .brand {
+        font-family: "Luckiest Guy", cursive;
+        font-size: clamp(34px, 8.5vw, 54px);
+        line-height: 1;
+        letter-spacing: 1px;
+        color: #fff;
+        -webkit-text-stroke: 2.5px var(--ink);
+        text-shadow: 4px 4px 0 var(--ink);
+        user-select: none;
+      }
+      .brand .ant { color: var(--yellow); }
+      .round-btns { display: flex; gap: 8px; }
+      .round-btn {
+        width: 46px; height: 46px;
+        min-height: 46px;
+        border-radius: 50%;
+        border: 3px solid var(--ink);
+        background: var(--yellow);
+        box-shadow: 0 4px 0 var(--ink);
+        display: grid; place-items: center;
+        cursor: pointer;
+        padding: 0;
+      }
+      .round-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+      .round-btn svg { width: 22px; height: 22px; display: block; }
+      .round-btn.sky { background: var(--sky); }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .pill {
+        font-family: "Luckiest Guy", cursive;
+        letter-spacing: .5px;
+        border: 3px solid var(--ink);
+        border-radius: 999px;
+        padding: 7px 14px 5px;
+        font-size: 17px;
+        line-height: 1.1;
+        box-shadow: 0 4px 0 var(--ink);
+        color: var(--ink);
+        user-select: none;
+        white-space: nowrap;
+      }
+      .pill.score { background: var(--yellow); }
+      .pill.level { background: #241a4d; color: #fff; box-shadow: 0 4px 0 var(--ink), inset 0 0 0 1px rgba(255,255,255,.15); }
+      .pill.level b { color: var(--lime); }
+      .pill.timer { background: var(--sky); margin-left: auto; min-width: 92px; text-align: center; }
+      .pill.timer.low {
+        background: var(--red);
+        color: #fff;
+        animation: pulse .5s ease-in-out infinite alternate;
+      }
+      @keyframes pulse {
+        from { transform: scale(1); }
+        to { transform: scale(1.09); }
+      }
+      .best {
+        width: 100%;
+        font-family: "Luckiest Guy", cursive;
+        font-size: 15px;
+        letter-spacing: 1px;
+        color: #fff;
+        -webkit-text-stroke: 1.2px var(--ink);
+        text-shadow: 2px 2px 0 var(--ink);
+        user-select: none;
+      }
+      .best b { color: var(--gold); }
+
+      /* ---------- Board ---------- */
+      .board-frame {
+        width: 100%;
+        max-width: 560px;
+        position: relative;
+      }
+      .board {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        background:
+          radial-gradient(circle at 50% 50%, rgba(255,255,255,.05) 0 34%, transparent 70%),
+          repeating-linear-gradient(0deg, rgba(255,255,255,.045) 0 1px, transparent 1px calc(100%/15)),
+          repeating-linear-gradient(90deg, rgba(255,255,255,.045) 0 1px, transparent 1px calc(100%/15)),
+          linear-gradient(180deg, #241a52, #141b38);
+        border: 3.5px solid var(--ink);
+        border-radius: 18px;
+        box-shadow: 0 7px 0 var(--ink);
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+      }
+      .board.shake { animation: shake .38s ease-in-out; }
+      @keyframes shake {
+        0%,100% { transform: translate(0,0); }
+        15% { transform: translate(-7px,3px) rotate(-.6deg); }
+        35% { transform: translate(6px,-4px) rotate(.6deg); }
+        55% { transform: translate(-5px,-3px); }
+        75% { transform: translate(5px,3px); }
+      }
+      .flash {
+        position: absolute; inset: 0;
+        background: var(--red);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 40;
+      }
+      .flash.go { animation: flashA .35s ease-out; }
+      @keyframes flashA { 0% { opacity: .45; } 100% { opacity: 0; } }
+
+      .seg {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        font-size: clamp(20px, 6.4vw, 36px);
+        z-index: 5;
+        user-select: none;
+        pointer-events: none;
+        text-shadow: 0 2px 0 rgba(0,0,0,.35);
+      }
+      .seg.tail { opacity: .92; }
+      .board.goldglow .seg {
+        filter: drop-shadow(0 0 6px var(--gold)) drop-shadow(0 0 2px var(--gold));
+      }
+      .head {
+        position: absolute;
+        z-index: 10;
+        pointer-events: none;
+      }
+      .head-rot {
+        width: 100%; height: 100%;
+        transition: transform .1s linear;
+      }
+      .head-face {
+        width: 100%; height: 100%;
+        border-radius: 50%;
+        border: 3.5px solid var(--ink);
+        background: var(--sky);
+        overflow: hidden;
+        box-shadow: 0 3px 0 var(--ink);
+      }
+      .head-face img {
+        width: 100%; height: 100%;
+        object-fit: cover;
+        object-position: 50% 18%;
+        transform: scale(1.55);
+        display: block;
+      }
+      .board.goldglow .head-face { box-shadow: 0 0 18px 5px var(--gold), 0 3px 0 var(--ink); }
+      .head.pop .head-face { animation: pop .22s cubic-bezier(.34,1.45,.64,1); }
+      @keyframes pop {
+        0% { transform: scale(1,1); }
+        40% { transform: scale(1.28,.78); }
+        70% { transform: scale(.9,1.14); }
+        100% { transform: scale(1,1); }
+      }
+
+      .food {
+        position: absolute;
+        z-index: 6;
+        display: grid; place-items: center;
+        pointer-events: none;
+        animation: foodBob 1s ease-in-out infinite alternate;
+      }
+      .food svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 0 rgba(0,0,0,.9)); }
+      .food.golden svg { filter: drop-shadow(0 0 9px var(--gold)) drop-shadow(0 3px 0 rgba(0,0,0,.9)); }
+      @keyframes foodBob {
+        from { transform: scale(1) rotate(-5deg); }
+        to { transform: scale(1.12) rotate(5deg); }
+      }
+
+      .tag {
+        position: absolute;
+        z-index: 30;
+        font-family: "Luckiest Guy", cursive;
+        font-size: clamp(18px, 5vw, 26px);
+        color: var(--yellow);
+        -webkit-text-stroke: 1.6px var(--ink);
+        text-shadow: 2.5px 2.5px 0 var(--ink);
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        animation: tagFloat .8s ease-out forwards;
+        white-space: nowrap;
+      }
+      .tag.gold { color: var(--gold); font-size: clamp(22px, 6vw, 32px); }
+      @keyframes tagFloat {
+        0% { opacity: 0; transform: translate(-50%,-30%) scale(.6); }
+        18% { opacity: 1; transform: translate(-50%,-60%) scale(1.15); }
+        100% { opacity: 0; transform: translate(-50%,-190%) scale(1); }
+      }
+      .ring {
+        position: absolute;
+        z-index: 25;
+        border: 3.5px solid var(--yellow);
+        border-radius: 50%;
+        pointer-events: none;
+        transform: translate(-50%,-50%);
+        animation: ringOut .45s ease-out forwards;
+      }
+      .ring.gold { border-color: var(--gold); }
+      @keyframes ringOut {
+        from { width: 12px; height: 12px; opacity: 1; }
+        to { width: 74px; height: 74px; opacity: 0; }
+      }
+      .puff {
+        position: absolute;
+        z-index: 24;
+        width: 12px; height: 12px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2.5px solid var(--ink);
+        pointer-events: none;
+        transform: translate(-50%,-50%);
+        animation: puffOut .45s ease-out forwards;
+      }
+      @keyframes puffOut {
+        from { opacity: .95; margin-left: 0; margin-top: 0; }
+        to { opacity: 0; }
+      }
+
+      /* ---------- Overlays ---------- */
+      .overlay {
+        position: absolute; inset: 0;
+        z-index: 50;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        text-align: center;
+        padding: 18px;
+        background: rgba(16, 10, 38, .82);
+      }
+      .overlay[hidden] { display: none; }
+      .ov-title {
+        font-family: "Luckiest Guy", cursive;
+        font-size: clamp(34px, 9vw, 52px);
+        line-height: 1.02;
+        color: #fff;
+        -webkit-text-stroke: 2.5px var(--ink);
+        text-shadow: 4px 4px 0 var(--ink);
+      }
+      .ov-title .y { color: var(--yellow); }
+      .ov-title .r { color: var(--red); }
+      .ov-sub { font-size: 16px; line-height: 1.45; max-width: 340px; color: #e9e6ff; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 7px;
+        background: #fff; color: var(--ink);
+        border: 3px solid var(--ink);
+        border-radius: 999px;
+        box-shadow: 0 4px 0 var(--ink);
+        padding: 6px 13px 6px 9px;
+        font-size: 15px;
+      }
+      .chip svg { width: 20px; height: 20px; display: block; }
+      .chip b { font-family: "Luckiest Guy", cursive; font-weight: 400; letter-spacing: .5px; }
+      .play-btn {
+        font-family: "Luckiest Guy", cursive;
+        font-size: 26px;
+        letter-spacing: 1px;
+        color: var(--ink);
+        background: var(--lime);
+        border: 3.5px solid var(--ink);
+        border-radius: 16px;
+        box-shadow: 0 6px 0 var(--ink);
+        padding: 13px 42px 10px;
+        cursor: pointer;
+        min-height: 56px;
+      }
+      .play-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+      .play-btn.sky { background: var(--sky); }
+      .count-num {
+        font-family: "Luckiest Guy", cursive;
+        font-size: clamp(80px, 22vw, 130px);
+        color: var(--yellow);
+        -webkit-text-stroke: 3.5px var(--ink);
+        text-shadow: 6px 6px 0 var(--ink);
+        animation: countPop .55s cubic-bezier(.34,1.45,.64,1);
+      }
+      @keyframes countPop {
+        0% { transform: scale(.3); opacity: 0; }
+        60% { transform: scale(1.15); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        width: min(320px, 100%);
+      }
+      .stat {
+        background: #fff;
+        color: var(--ink);
+        border: 3px solid var(--ink);
+        border-radius: 12px;
+        box-shadow: 0 4px 0 var(--ink);
+        padding: 8px 6px 6px;
+      }
+      .stat .n {
+        font-family: "Luckiest Guy", cursive;
+        font-size: 24px;
+        line-height: 1;
+      }
+      .stat .l { font-size: 12.5px; letter-spacing: .4px; }
+      .final-score {
+        font-family: "Luckiest Guy", cursive;
+        font-size: clamp(40px, 11vw, 60px);
+        color: var(--yellow);
+        -webkit-text-stroke: 2.5px var(--ink);
+        text-shadow: 4px 4px 0 var(--ink);
+        line-height: 1;
+      }
+      .new-best {
+        font-family: "Luckiest Guy", cursive;
+        color: var(--ink);
+        background: var(--gold);
+        border: 3px solid var(--ink);
+        border-radius: 999px;
+        box-shadow: 0 4px 0 var(--ink);
+        padding: 5px 14px 3px;
+        font-size: 15px;
+        letter-spacing: .5px;
+      }
+
+      /* ---------- Arrow pad ---------- */
+      .pad {
+        display: grid;
+        grid-template-columns: repeat(3, 64px);
+        grid-template-rows: repeat(3, 64px);
+        gap: 6px;
+        justify-content: center;
+        margin-top: 2px;
+      }
+      .pad button {
+        border: 3px solid var(--ink);
+        border-radius: 14px;
+        background: var(--sky);
+        box-shadow: 0 5px 0 var(--ink);
+        display: grid; place-items: center;
+        cursor: pointer;
+        padding: 0;
+        min-height: 44px;
+        touch-action: none;
+      }
+      .pad button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); background: var(--yellow); }
+      .pad button svg { width: 26px; height: 26px; display: block; pointer-events: none; }
+      .pad .up { grid-area: 1 / 2; }
+      .pad .left { grid-area: 2 / 1; }
+      .pad .right { grid-area: 2 / 3; }
+      .pad .down { grid-area: 3 / 2; }
+      .hint {
+        font-size: 14px;
+        color: #cfc9f5;
+        text-align: center;
+        line-height: 1.5;
+        max-width: 420px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .food, .pill.timer.low { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand"><span class="ant">ANT</span> SNAKE</div>
+        <div class="round-btns">
+          <button class="round-btn" id="muteBtn" type="button" aria-label="Mute sound"></button>
+          <button class="round-btn sky" id="pauseBtn" type="button" aria-label="Pause game">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#000"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#000"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="hud">
+        <div class="pill score">SCORE <span id="scoreVal">0</span></div>
+        <div class="pill level">LEVEL <b id="levelVal">1</b></div>
+        <div class="pill timer" id="timerPill">1:00</div>
+      </div>
+      <div class="best">BEST <b id="bestVal">0</b></div>
+
+      <div class="board-frame">
+        <div class="board" id="board">
+          <div class="flash" id="flash"></div>
+
+          <div class="overlay" id="startOverlay">
+            <div class="ov-title"><span class="y">ANT</span> SNAKE</div>
+            <div class="ov-sub">Eat stars to grow. You have 60 seconds. Hitting a wall or your own tail ends the round.</div>
+            <div class="chips">
+              <span class="chip"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 62,37 95,37 68,57 79,90 50,70 21,90 32,57 5,37 38,37" fill="#FFDD46" stroke="#000" stroke-width="6" stroke-linejoin="round"/></svg>Star <b>+10</b></span>
+              <span class="chip"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 62,37 95,37 68,57 79,90 50,70 21,90 32,57 5,37 38,37" fill="#FFC400" stroke="#000" stroke-width="6" stroke-linejoin="round"/></svg>Gold star <b>+50</b></span>
+            </div>
+            <div class="ov-sub">Swipe, tap the arrows, or use the arrow keys to steer.</div>
+            <button class="play-btn" id="playBtn" type="button">PLAY</button>
+          </div>
+
+          <div class="overlay" id="countOverlay" hidden>
+            <div class="count-num" id="countNum">3</div>
+          </div>
+
+          <div class="overlay" id="pauseOverlay" hidden>
+            <div class="ov-title">PAUSED</div>
+            <div class="ov-sub">The clock is stopped.</div>
+            <button class="play-btn sky" id="resumeBtn" type="button">RESUME</button>
+            <button class="play-btn" id="restartBtn" type="button">RESTART</button>
+          </div>
+
+          <div class="overlay" id="endOverlay" hidden>
+            <div class="ov-title" id="endTitle">TIME UP</div>
+            <div class="chip" id="rankChip">RANK <b id="rankVal">—</b></div>
+            <div class="final-score" id="finalScore">0</div>
+            <div class="new-best" id="newBest" hidden>NEW BEST!</div>
+            <div class="stats">
+              <div class="stat"><div class="n" id="statStars">0</div><div class="l">STARS EATEN</div></div>
+              <div class="stat"><div class="n" id="statGold">0</div><div class="l">GOLD STARS</div></div>
+              <div class="stat"><div class="n" id="statLen">0</div><div class="l">FINAL LENGTH</div></div>
+              <div class="stat"><div class="n" id="statBest">0</div><div class="l">BEST SCORE</div></div>
+            </div>
+            <button class="play-btn" id="againBtn" type="button">PLAY AGAIN</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pad" id="pad">
+        <button class="up" type="button" data-dir="up" aria-label="Move up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L22 19 H2 Z" fill="#000"/></svg></button>
+        <button class="left" type="button" data-dir="left" aria-label="Move left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 L19 2 V22 Z" fill="#000"/></svg></button>
+        <button class="right" type="button" data-dir="right" aria-label="Move right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 L5 2 V22 Z" fill="#000"/></svg></button>
+        <button class="down" type="button" data-dir="down" aria-label="Move down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 L2 5 H22 Z" fill="#000"/></svg></button>
+      </div>
+      <div class="hint">Arrow keys and WASD work on a keyboard. The snake speeds up every time it eats.</div>
+    </div>
+
+    <script>
+      "use strict";
+      var FACE_SRC = "data:image/webp;base64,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";
+
+      var COLS = 15, ROWS = 15, ROUND_MS = 60000;
+      var board = document.getElementById("board");
+      var flash = document.getElementById("flash");
+      var scoreVal = document.getElementById("scoreVal");
+      var levelVal = document.getElementById("levelVal");
+      var timerPill = document.getElementById("timerPill");
+      var bestVal = document.getElementById("bestVal");
+      var startOverlay = document.getElementById("startOverlay");
+      var countOverlay = document.getElementById("countOverlay");
+      var countNum = document.getElementById("countNum");
+      var pauseOverlay = document.getElementById("pauseOverlay");
+      var endOverlay = document.getElementById("endOverlay");
+      var muteBtn = document.getElementById("muteBtn");
+
+      var ICON_SND_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="#000"/><path d="M16 8.6a4.6 4.6 0 0 1 0 6.8M18.6 6a8.2 8.2 0 0 1 0 12" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"/></svg>';
+      var ICON_SND_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="#000"/><path d="M16 9.5l6 5M22 9.5l-6 5" stroke="#000" stroke-width="2.4" stroke-linecap="round"/></svg>';
+      muteBtn.innerHTML = ICON_SND_ON;
+
+      var STAR_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 62,37 95,37 68,57 79,90 50,70 21,90 32,57 5,37 38,37" fill="FILL" stroke="#000" stroke-width="6" stroke-linejoin="round"/></svg>';
+
+      /* ---------- Audio (synth, unlocked by PLAY) ---------- */
+      var AC = null, muted = false;
+      function audio() {
+        if (!AC) {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) AC = new Ctx();
+        }
+        if (AC && AC.state === "suspended") AC.resume();
+        return AC;
+      }
+      function tone(freq, dur, type, vol, when, slideTo) {
+        if (muted) return;
+        var ac = audio(); if (!ac) return;
+        var t0 = ac.currentTime + (when || 0);
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = type || "square";
+        o.frequency.setValueAtTime(freq, t0);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+        g.gain.setValueAtTime(vol || 0.12, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+      }
+      function sfxEat() { tone(520, 0.09, "square", 0.10, 0, 880); }
+      function sfxGold() { tone(660, 0.09, "square", 0.11, 0); tone(880, 0.09, "square", 0.11, 0.08); tone(1320, 0.14, "square", 0.11, 0.16); }
+      function sfxCrash() { tone(160, 0.3, "sawtooth", 0.16, 0, 55); tone(90, 0.35, "square", 0.12, 0.02, 40); }
+      function sfxCount() { tone(440, 0.09, "square", 0.10); }
+      function sfxGo() { tone(880, 0.22, "square", 0.12, 0, 1170); }
+      function sfxEnd() { tone(523, 0.12, "square", 0.11, 0); tone(659, 0.12, "square", 0.11, 0.11); tone(784, 0.2, "square", 0.11, 0.22); }
+
+      muteBtn.addEventListener("click", function () {
+        muted = !muted;
+        muteBtn.innerHTML = muted ? ICON_SND_OFF : ICON_SND_ON;
+        muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+      });
+
+      /* ---------- Best score ---------- */
+      var best = 0;
+      try { best = parseInt(localStorage.getItem("antSnakeBest") || "0", 10) || 0; } catch (e) { best = 0; }
+      bestVal.textContent = best;
+
+      /* ---------- Game state ---------- */
+      var state = "start"; /* start | count | playing | paused | over */
+      var snake = [], dir = { x: 1, y: 0 }, pendingDir = { x: 1, y: 0 }, dirQueue = [];
+      var food = null;
+      var score = 0, stars = 0, golds = 0, level = 1;
+      var remainMs = ROUND_MS, lastTick = 0, rafId = null, moveAcc = 0, lastFrame = 0;
+      var headEl = null, headRot = null, headFace = null, segEls = [], foodEl = null;
+      var goldGlowUntil = 0;
+
+      function cellPct() { return 100 / COLS; }
+      function place(el, x, y, scale) {
+        var c = cellPct();
+        el.style.left = (x * c) + "%";
+        el.style.top = (y * c) + "%";
+        el.style.width = (c * scale) + "%";
+        el.style.height = (c * scale) + "%";
+      }
+      function dirAngle(d) {
+        if (d.x === 1) return 90;
+        if (d.x === -1) return -90;
+        if (d.y === 1) return 180;
+        return 0;
+      }
+
+      function buildHead() {
+        headEl = document.createElement("div");
+        headEl.className = "head";
+        headRot = document.createElement("div");
+        headRot.className = "head-rot";
+        headFace = document.createElement("div");
+        headFace.className = "head-face";
+        var img = document.createElement("img");
+        img.src = FACE_SRC;
+        img.alt = "";
+        headFace.appendChild(img);
+        headRot.appendChild(headFace);
+        headEl.appendChild(headRot);
+        board.appendChild(headEl);
+      }
+
+      function clearFx() {
+        var fx = board.querySelectorAll(".tag,.ring,.puff");
+        for (var i = 0; i < fx.length; i++) fx[i].remove();
+      }
+
+      function resetGame() {
+        for (var i = 0; i < segEls.length; i++) segEls[i].remove();
+        segEls = [];
+        if (foodEl) { foodEl.remove(); foodEl = null; }
+        clearFx();
+        board.classList.remove("goldglow", "shake");
+        snake = [
+          { x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }, { x: 4, y: 7 }
+        ];
+        dir = { x: 1, y: 0 }; pendingDir = { x: 1, y: 0 }; dirQueue = [];
+        score = 0; stars = 0; golds = 0; level = 1;
+        remainMs = ROUND_MS;
+        goldGlowUntil = 0;
+        scoreVal.textContent = "0";
+        levelVal.textContent = "1";
+        updateTimer();
+        spawnFood();
+        render(performance.now());
+      }
+
+      function spawnFood() {
+        var golden = Math.random() < 0.14;
+        var spot = null, tries = 0;
+        while (!spot && tries < 300) {
+          tries++;
+          var x = Math.floor(Math.random() * COLS);
+          var y = Math.floor(Math.random() * ROWS);
+          var hit = false;
+          for (var i = 0; i < snake.length; i++) {
+            if (snake[i].x === x && snake[i].y === y) { hit = true; break; }
+          }
+          if (!hit) spot = { x: x, y: y };
+        }
+        if (!spot) spot = { x: 0, y: 0 };
+        food = { x: spot.x, y: spot.y, golden: golden };
+        if (!foodEl) {
+          foodEl = document.createElement("div");
+          board.appendChild(foodEl);
+        }
+        foodEl.className = "food" + (golden ? " golden" : "");
+        foodEl.innerHTML = STAR_SVG.replace("FILL", golden ? "#FFC400" : "#FFDD46");
+        place(foodEl, food.x, food.y, 1);
+      }
+
+      function antRotation(dx, dy) {
+        /* The 🐜 glyph faces left by default; rotate it to face the segment ahead (toward the head). */
+        if (dx === 1) return 180;
+        if (dx === -1) return 0;
+        if (dy === 1) return 270;
+        if (dy === -1) return 90;
+        return 0;
+      }
+
+      function render(now) {
+        var c = cellPct();
+        var antPx = Math.round(board.clientWidth / COLS * 0.94) + "px";
+        /* body segments (all but head) — each one is an ant */
+        var need = snake.length - 1;
+        while (segEls.length < need) {
+          var s = document.createElement("div");
+          s.className = "seg";
+          s.textContent = "🐜";
+          s.setAttribute("aria-hidden", "true");
+          board.appendChild(s);
+          segEls.push(s);
+        }
+        while (segEls.length > need) { segEls.pop().remove(); }
+        for (var i = 1; i < snake.length; i++) {
+          var el = segEls[i - 1];
+          var p = snake[i];
+          var ahead = snake[i - 1];
+          el.style.left = (p.x * c) + "%";
+          el.style.top = (p.y * c) + "%";
+          el.style.width = c + "%";
+          el.style.height = c + "%";
+          el.style.fontSize = antPx;
+          el.style.transform = "rotate(" + antRotation(ahead.x - p.x, ahead.y - p.y) + "deg)";
+          el.className = "seg" + (i === snake.length - 1 ? " tail" : "");
+          if (el.textContent !== "🐜") el.textContent = "🐜";
+        }
+        /* head */
+        var h = snake[0];
+        headEl.style.left = (h.x * c - 0.9) + "%";
+        headEl.style.top = (h.y * c - 0.9) + "%";
+        headEl.style.width = (c + 1.8) + "%";
+        headEl.style.height = (c + 1.8) + "%";
+        headRot.style.transform = "rotate(" + dirAngle(dir) + "deg)";
+        if (goldGlowUntil && now > goldGlowUntil) {
+          goldGlowUntil = 0;
+          board.classList.remove("goldglow");
+        }
+      }
+
+      function fxAt(x, y, text, gold) {
+        var c = cellPct();
+        var cx = (x + 0.5) * c, cy = (y + 0.5) * c;
+        var tag = document.createElement("div");
+        tag.className = "tag" + (gold ? " gold" : "");
+        tag.textContent = text;
+        tag.style.left = cx + "%";
+        tag.style.top = cy + "%";
+        board.appendChild(tag);
+        setTimeout(function () { tag.remove(); }, 850);
+        var ring = document.createElement("div");
+        ring.className = "ring" + (gold ? " gold" : "");
+        ring.style.left = cx + "%";
+        ring.style.top = cy + "%";
+        board.appendChild(ring);
+        setTimeout(function () { ring.remove(); }, 500);
+        for (var i = 0; i < 4; i++) {
+          var puff = document.createElement("div");
+          puff.className = "puff";
+          puff.style.left = cx + "%";
+          puff.style.top = cy + "%";
+          var ang = (Math.PI / 2) * i + 0.4;
+          puff.style.marginLeft = Math.cos(ang) * 26 + "px";
+          puff.style.marginTop = Math.sin(ang) * 26 + "px";
+          board.appendChild(puff);
+          (function (p) { setTimeout(function () { p.remove(); }, 500); })(puff);
+        }
+      }
+
+      function stepMs() {
+        return Math.max(78, 175 - stars * 4);
+      }
+
+      function step() {
+        if (dirQueue.length) {
+          var nd = dirQueue.shift();
+          if (!(nd.x === -dir.x && nd.y === -dir.y) && !(nd.x === dir.x && nd.y === dir.y)) {
+            dir = nd;
+          }
+        }
+        var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+        if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) { crash(); return; }
+        var eating = food && head.x === food.x && head.y === food.y;
+        var limit = eating ? snake.length : snake.length - 1;
+        for (var i = 0; i < limit; i++) {
+          if (snake[i].x === head.x && snake[i].y === head.y) { crash(); return; }
+        }
+        snake.unshift(head);
+        if (eating) {
+          var pts = food.golden ? 50 : 10;
+          score += pts;
+          stars++;
+          if (food.golden) {
+            golds++;
+            sfxGold();
+            goldGlowUntil = performance.now() + 700;
+            board.classList.add("goldglow");
+          } else {
+            sfxEat();
+          }
+          scoreVal.textContent = score;
+          level = 1 + Math.floor(stars / 5);
+          levelVal.textContent = level;
+          fxAt(food.x, food.y, "+" + pts, food.golden);
+          headEl.classList.remove("pop");
+          void headEl.offsetWidth;
+          headEl.classList.add("pop");
+          spawnFood();
+        } else {
+          snake.pop();
+        }
+      }
+
+      function updateTimer() {
+        var s = Math.max(0, Math.ceil(remainMs / 1000));
+        var m = Math.floor(s / 60), r = s % 60;
+        timerPill.textContent = m + ":" + (r < 10 ? "0" : "") + r;
+        timerPill.classList.toggle("low", state === "playing" && remainMs <= 5000 && remainMs > 0);
+      }
+
+      function frame(now) {
+        if (state !== "playing") return;
+        if (!lastFrame) lastFrame = now;
+        var dt = now - lastFrame;
+        lastFrame = now;
+        if (dt > 250) dt = 250;
+        remainMs -= dt;
+        moveAcc += dt;
+        var sm = stepMs();
+        while (moveAcc >= sm && state === "playing") {
+          moveAcc -= sm;
+          step();
+          sm = stepMs();
+        }
+        render(now);
+        updateTimer();
+        if (remainMs <= 0 && state === "playing") {
+          remainMs = 0;
+          updateTimer();
+          endRound(false);
+          return;
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      function crash() {
+        sfxCrash();
+        board.classList.remove("shake"); void board.offsetWidth;
+        board.classList.add("shake");
+        flash.classList.remove("go"); void flash.offsetWidth;
+        flash.classList.add("go");
+        endRound(true);
+      }
+
+      function rankFor(s) {
+        if (s >= 400) return "SNAKE KING";
+        if (s >= 250) return "STAR HUNTER";
+        if (s >= 150) return "GETTING LONG";
+        if (s >= 70) return "WARMING UP";
+        return "SNAIL PACE";
+      }
+
+      function endRound(crashed) {
+        state = "over";
+        if (rafId) cancelAnimationFrame(rafId);
+        timerPill.classList.remove("low");
+        var isBest = score > best;
+        if (isBest) {
+          best = score;
+          try { localStorage.setItem("antSnakeBest", String(best)); } catch (e) {}
+          bestVal.textContent = best;
+        }
+        document.getElementById("endTitle").innerHTML = crashed ? '<span class="r">CRASHED!</span>' : "TIME UP";
+        document.getElementById("rankVal").textContent = rankFor(score);
+        document.getElementById("finalScore").textContent = score;
+        document.getElementById("newBest").hidden = !isBest;
+        document.getElementById("statStars").textContent = stars;
+        document.getElementById("statGold").textContent = golds;
+        document.getElementById("statLen").textContent = snake.length;
+        document.getElementById("statBest").textContent = best;
+        setTimeout(function () {
+          endOverlay.hidden = false;
+          if (!crashed) sfxEnd();
+        }, crashed ? 450 : 150);
+      }
+
+      function startCountdown() {
+        startOverlay.hidden = true;
+        endOverlay.hidden = true;
+        pauseOverlay.hidden = true;
+        resetGame();
+        state = "count";
+        countOverlay.hidden = false;
+        var seq = ["3", "2", "1", "GO!"];
+        var i = 0;
+        function next() {
+          if (state !== "count") return;
+          if (i >= seq.length) {
+            countOverlay.hidden = true;
+            state = "playing";
+            lastFrame = 0; moveAcc = 0;
+            rafId = requestAnimationFrame(frame);
+            return;
+          }
+          countNum.textContent = seq[i];
+          countNum.style.animation = "none";
+          void countNum.offsetWidth;
+          countNum.style.animation = "";
+          if (seq[i] === "GO!") sfxGo(); else sfxCount();
+          i++;
+          setTimeout(next, seq[i - 1] === "GO!" ? 420 : 620);
+        }
+        next();
+      }
+
+      function pauseGame() {
+        if (state !== "playing") return;
+        state = "paused";
+        if (rafId) cancelAnimationFrame(rafId);
+        timerPill.classList.remove("low");
+        pauseOverlay.hidden = false;
+      }
+      function resumeGame() {
+        if (state !== "paused") return;
+        pauseOverlay.hidden = true;
+        state = "playing";
+        lastFrame = 0;
+        rafId = requestAnimationFrame(frame);
+      }
+
+      document.getElementById("playBtn").addEventListener("click", function () { audio(); startCountdown(); });
+      document.getElementById("againBtn").addEventListener("click", function () { audio(); startCountdown(); });
+      document.getElementById("resumeBtn").addEventListener("click", resumeGame);
+      document.getElementById("restartBtn").addEventListener("click", function () { audio(); startCountdown(); });
+      document.getElementById("pauseBtn").addEventListener("click", function () {
+        if (state === "playing") pauseGame();
+        else if (state === "paused") resumeGame();
+      });
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden && state === "playing") pauseGame();
+      });
+
+      /* ---------- Steering ---------- */
+      var DIRS = {
+        up: { x: 0, y: -1 }, down: { x: 0, y: 1 },
+        left: { x: -1, y: 0 }, right: { x: 1, y: 0 }
+      };
+      function steer(name) {
+        if (state !== "playing") return;
+        var nd = DIRS[name];
+        var last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+        if (nd.x === -last.x && nd.y === -last.y) return;
+        if (nd.x === last.x && nd.y === last.y) return;
+        if (dirQueue.length < 3) dirQueue.push(nd);
+      }
+      var padBtns = document.querySelectorAll("#pad button");
+      for (var b = 0; b < padBtns.length; b++) {
+        (function (btn) {
+          btn.addEventListener("pointerdown", function (e) {
+            e.preventDefault();
+            steer(btn.getAttribute("data-dir"));
+          });
+        })(padBtns[b]);
+      }
+      document.addEventListener("keydown", function (e) {
+        var k = e.key;
+        var name = null;
+        if (k === "ArrowUp" || k === "w" || k === "W") name = "up";
+        else if (k === "ArrowDown" || k === "s" || k === "S") name = "down";
+        else if (k === "ArrowLeft" || k === "a" || k === "A") name = "left";
+        else if (k === "ArrowRight" || k === "d" || k === "D") name = "right";
+        if (name) { e.preventDefault(); steer(name); }
+        if ((k === " " || k === "Enter") && state === "paused") { e.preventDefault(); resumeGame(); }
+      });
+
+      var touchStart = null;
+      board.addEventListener("pointerdown", function (e) {
+        if (state !== "playing") return;
+        touchStart = { x: e.clientX, y: e.clientY };
+      });
+      board.addEventListener("pointerup", function (e) {
+        if (!touchStart || state !== "playing") { touchStart = null; return; }
+        var dx = e.clientX - touchStart.x;
+        var dy = e.clientY - touchStart.y;
+        touchStart = null;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+        if (Math.abs(dx) > Math.abs(dy)) steer(dx > 0 ? "right" : "left");
+        else steer(dy > 0 ? "down" : "up");
+      });
+      board.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+
+      /* ---------- Init ---------- */
+      buildHead();
+      resetGame();
+      state = "start";
+    </script>
+  </body>
+</html>
