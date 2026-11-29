@@ -615,7 +615,7 @@
         clearFx();
         board.classList.remove("goldglow", "shake");
         snake = [
-          { x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }, { x: 4, y: 7 }
+          { x: 5, y: 7 }, { x: 4, y: 7 }, { x: 3, y: 7 }, { x: 2, y: 7 }
         ];
         dir = { x: 1, y: 0 }; pendingDir = { x: 1, y: 0 }; dirQueue = [];
         score = 0; stars = 0; golds = 0; level = 1;
@@ -861,7 +861,9 @@
           if (i >= seq.length) {
             countOverlay.hidden = true;
             state = "playing";
-            lastFrame = 0; moveAcc = 0;
+            /* First step waits ~450 ms after GO so a first-time player
+               has a beat to react instead of moving instantly. */
+            lastFrame = 0; moveAcc = -450;
             rafId = requestAnimationFrame(frame);
             return;
           }
@@ -910,7 +912,10 @@
         left: { x: -1, y: 0 }, right: { x: 1, y: 0 }
       };
       function steer(name) {
-        if (state !== "playing") return;
+        /* Steering counts during the 3-2-1-GO countdown too, so a press
+           made while counting down is queued and applied on the first step
+           instead of being dropped. */
+        if (state !== "playing" && state !== "count") return;
         var nd = DIRS[name];
         var last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
         if (nd.x === -last.x && nd.y === -last.y) return;
