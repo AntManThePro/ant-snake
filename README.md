@@ -8,8 +8,8 @@ Backup link (Muse share): https://muse.ai/s/ant-snake-xod6pdxyoxbxhxlxk/T9faBhZg
 
 ## How to play
 
-- Eat stars to grow. You have 60 seconds.
-- Star: +10. Gold star: +50.
+- Eat ants to grow. You have 60 seconds.
+- Ant: +10. Gold ant: +50.
 - Hitting a wall or your own tail ends the round.
 - Steer with swipe, the on-screen arrows, arrow keys, or WASD.
 - The snake speeds up every time it eats.

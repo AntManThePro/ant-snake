@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/jpeg" href="assets/ant-icon.jpg" />
     <link rel="icon" type="image/x-icon" href="favicon.ico?v=2" />
@@ -28,7 +28,7 @@
         --panel: #1d1440;
       }
       * { box-sizing: border-box; }
-      html, body { margin: 0; padding: 0; }
+      html, body { margin: 0; padding: 0; overscroll-behavior: none; }
       body {
         font-family: "Space Grotesk", system-ui, sans-serif;
         font-weight: 700;
@@ -50,6 +50,7 @@
         flex-direction: column;
         align-items: center;
         gap: 12px;
+        touch-action: none;
       }
 
       /* ---------- Header ---------- */
@@ -227,10 +228,15 @@
         z-index: 6;
         display: grid; place-items: center;
         pointer-events: none;
+        font-size: clamp(20px, 6.4vw, 36px);
+        line-height: 1;
         animation: foodBob 1s ease-in-out infinite alternate;
       }
-      .food svg { width: 88%; height: 88%; display: block; filter: drop-shadow(0 3px 0 rgba(0,0,0,.9)); }
-      .food.golden svg { filter: drop-shadow(0 0 9px var(--gold)) drop-shadow(0 3px 0 rgba(0,0,0,.9)); }
+      .food.golden {
+        filter: drop-shadow(0 0 9px var(--gold)) drop-shadow(0 3px 0 rgba(0,0,0,.9));
+        background: rgba(255,196,0,.28);
+        border-radius: 50%;
+      }
       @keyframes foodBob {
         from { transform: scale(1) rotate(-5deg); }
         to { transform: scale(1.12) rotate(5deg); }
@@ -320,7 +326,8 @@
         padding: 6px 13px 6px 9px;
         font-size: 15px;
       }
-      .chip svg { width: 20px; height: 20px; display: block; }
+      .chip .mini-ant { font-size: 20px; line-height: 1; }
+      .chip .mini-ant.gold { filter: drop-shadow(0 0 5px var(--gold)); }
       .chip b { font-family: "Luckiest Guy", cursive; font-weight: 400; letter-spacing: .5px; }
       .play-btn {
         font-family: "Luckiest Guy", cursive;
@@ -453,10 +460,10 @@
 
           <div class="overlay" id="startOverlay">
             <div class="ov-title"><span class="y">ANT</span> SNAKE</div>
-            <div class="ov-sub">Eat stars to grow. You have 60 seconds. Hitting a wall or your own tail ends the round.</div>
+            <div class="ov-sub">Eat ants to grow. You have 60 seconds. Hitting a wall or your own tail ends the round.</div>
             <div class="chips">
-              <span class="chip"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 62,37 95,37 68,57 79,90 50,70 21,90 32,57 5,37 38,37" fill="#FFDD46" stroke="#000" stroke-width="6" stroke-linejoin="round"/></svg>Star <b>+10</b></span>
-              <span class="chip"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 62,37 95,37 68,57 79,90 50,70 21,90 32,57 5,37 38,37" fill="#FFC400" stroke="#000" stroke-width="6" stroke-linejoin="round"/></svg>Gold star <b>+50</b></span>
+              <span class="chip"><span class="mini-ant" aria-hidden="true">🐜</span>Ant <b>+10</b></span>
+              <span class="chip"><span class="mini-ant gold" aria-hidden="true">🐜</span>Gold ant <b>+50</b></span>
             </div>
             <div class="ov-sub">Swipe, tap the arrows, or use the arrow keys to steer.</div>
             <button class="play-btn" id="playBtn" type="button">PLAY</button>
@@ -479,8 +486,8 @@
             <div class="final-score" id="finalScore">0</div>
             <div class="new-best" id="newBest" hidden>NEW BEST!</div>
             <div class="stats">
-              <div class="stat"><div class="n" id="statStars">0</div><div class="l">STARS EATEN</div></div>
-              <div class="stat"><div class="n" id="statGold">0</div><div class="l">GOLD STARS</div></div>
+              <div class="stat"><div class="n" id="statStars">0</div><div class="l">ANTS EATEN</div></div>
+              <div class="stat"><div class="n" id="statGold">0</div><div class="l">GOLD ANTS</div></div>
               <div class="stat"><div class="n" id="statLen">0</div><div class="l">FINAL LENGTH</div></div>
               <div class="stat"><div class="n" id="statBest">0</div><div class="l">BEST SCORE</div></div>
             </div>
@@ -520,7 +527,8 @@
       var ICON_SND_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="#000"/><path d="M16 9.5l6 5M22 9.5l-6 5" stroke="#000" stroke-width="2.4" stroke-linecap="round"/></svg>';
       muteBtn.innerHTML = ICON_SND_ON;
 
-      var STAR_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 62,37 95,37 68,57 79,90 50,70 21,90 32,57 5,37 38,37" fill="FILL" stroke="#000" stroke-width="6" stroke-linejoin="round"/></svg>';
+      /* Food is a tiny ant — the tail grows INTO ants, so you eat ants. */
+      var FOOD_ANT = "🐜";
 
       /* ---------- Audio (synth, unlocked by PLAY) ---------- */
       var AC = null, muted = false;
@@ -631,24 +639,40 @@
       function spawnFood() {
         var golden = Math.random() < 0.14;
         var spot = null, tries = 0;
+        /* Food never spawns on a wall cell — every ant has at least
+           one cell of margin from the edge, so eating it never leaves
+           the player one step from a wall. */
         while (!spot && tries < 300) {
           tries++;
-          var x = Math.floor(Math.random() * COLS);
-          var y = Math.floor(Math.random() * ROWS);
+          var x = 1 + Math.floor(Math.random() * (COLS - 2));
+          var y = 1 + Math.floor(Math.random() * (ROWS - 2));
           var hit = false;
           for (var i = 0; i < snake.length; i++) {
             if (snake[i].x === x && snake[i].y === y) { hit = true; break; }
           }
           if (!hit) spot = { x: x, y: y };
         }
-        if (!spot) spot = { x: 0, y: 0 };
+        if (!spot) {
+          /* Unreachable in practice (300 misses on 169 interior cells);
+             scan for the first free interior cell instead of a corner. */
+          for (var fx = 1; fx < COLS - 1 && !spot; fx++) {
+            for (var fy = 1; fy < ROWS - 1 && !spot; fy++) {
+              var free = true;
+              for (var si = 0; si < snake.length; si++) {
+                if (snake[si].x === fx && snake[si].y === fy) { free = false; break; }
+              }
+              if (free) spot = { x: fx, y: fy };
+            }
+          }
+          if (!spot) spot = { x: 7, y: 7 };
+        }
         food = { x: spot.x, y: spot.y, golden: golden };
         if (!foodEl) {
           foodEl = document.createElement("div");
           board.appendChild(foodEl);
         }
         foodEl.className = "food" + (golden ? " golden" : "");
-        foodEl.innerHTML = STAR_SVG.replace("FILL", golden ? "#FFC400" : "#FFDD46");
+        foodEl.textContent = FOOD_ANT;
         place(foodEl, food.x, food.y, 1);
       }
 
@@ -768,6 +792,10 @@
           headEl.classList.remove("pop");
           void headEl.offsetWidth;
           headEl.classList.add("pop");
+          /* Post-eat grace: hold the next step back ~80 ms so the
+             player gets a full reaction window after eating instead
+             of a single step. Base speed (stepMs) is unchanged. */
+          moveAcc -= 80;
           spawnFood();
         } else {
           snake.pop();
@@ -817,7 +845,7 @@
 
       function rankFor(s) {
         if (s >= 400) return "SNAKE KING";
-        if (s >= 250) return "STAR HUNTER";
+        if (s >= 250) return "ANT HUNTER";
         if (s >= 150) return "GETTING LONG";
         if (s >= 70) return "WARMING UP";
         return "SNAIL PACE";
@@ -841,10 +869,16 @@
         document.getElementById("statGold").textContent = golds;
         document.getElementById("statLen").textContent = snake.length;
         document.getElementById("statBest").textContent = best;
-        setTimeout(function () {
+        if (crashed) {
+          /* Show the crash at once — no 450 ms dead zone where the
+             board still looks alive but inputs are dropped. */
           endOverlay.hidden = false;
-          if (!crashed) sfxEnd();
-        }, crashed ? 450 : 150);
+        } else {
+          setTimeout(function () {
+            endOverlay.hidden = false;
+            sfxEnd();
+          }, 150);
+        }
       }
 
       function startCountdown() {
@@ -942,20 +976,42 @@
         if ((k === " " || k === "Enter") && state === "paused") { e.preventDefault(); resumeGame(); }
       });
 
-      var touchStart = null;
-      board.addEventListener("pointerdown", function (e) {
-        if (state !== "playing") return;
-        touchStart = { x: e.clientX, y: e.clientY };
-      });
-      board.addEventListener("pointerup", function (e) {
-        if (!touchStart || state !== "playing") { touchStart = null; return; }
-        var dx = e.clientX - touchStart.x;
-        var dy = e.clientY - touchStart.y;
-        touchStart = null;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+      var touchStart = null, swipeSteered = false;
+      var SWIPE_PX = 12;
+      function swipeDir(dx, dy) {
         if (Math.abs(dx) > Math.abs(dy)) steer(dx > 0 ? "right" : "left");
         else steer(dy > 0 ? "down" : "up");
+      }
+      board.addEventListener("pointerdown", function (e) {
+        /* Swipes count during the countdown too, like D-pad/keyboard —
+           steer() already accepts "count", so record the drag here. */
+        if (state !== "playing" && state !== "count") return;
+        touchStart = { x: e.clientX, y: e.clientY };
+        swipeSteered = false;
       });
+      board.addEventListener("pointermove", function (e) {
+        /* Steer mid-drag once the drag passes the threshold, so the
+           turn lands before the finger lifts — not after. */
+        if (!touchStart || swipeSteered) return;
+        if (state !== "playing" && state !== "count") { touchStart = null; return; }
+        var dx = e.clientX - touchStart.x;
+        var dy = e.clientY - touchStart.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
+        swipeSteered = true;
+        swipeDir(dx, dy);
+      });
+      board.addEventListener("pointerup", function (e) {
+        if (!touchStart) return;
+        if (state !== "playing" && state !== "count") { touchStart = null; return; }
+        /* Fallback for a drag that never steered mid-drag: steer on lift. */
+        if (!swipeSteered) {
+          var dx = e.clientX - touchStart.x;
+          var dy = e.clientY - touchStart.y;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_PX) swipeDir(dx, dy);
+        }
+        touchStart = null;
+      });
+      board.addEventListener("pointercancel", function () { touchStart = null; swipeSteered = false; });
       board.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
 
       /* ---------- Init ---------- */
